@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ClawCommerce Dashboard</title>
+    <script src="https://cdn.ethers.io/lib/ethers-5.2.umd.min.js" type="application/javascript"></script>
+    <script src="wallet.js"></script>
+    <script src="contract-interface.js"></script>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background: #f9fafb;
+            color: #111;
+            padding: 2rem;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 2rem;
+            border-radius: 8px;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            margin-bottom: 0.5rem;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 2rem;
+        }
+
+        .header-actions {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 2rem;
+        }
+
+        .wallet-info {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .wallet-address {
+            background: #f3f4f6;
+            padding: 0.5rem 1rem;
+            border-radius: 6px;
+            font-family: monospace;
+            font-size: 0.875rem;
+        }
+
+        .network-badge {
+            background: #10b981;
+            color: white;
+            padding: 0.25rem 0.75rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .warning-banner {
+            background: #fef3c7;
+            border-left: 4px solid #f59e0b;
+            padding: 1rem;
+            margin-bottom: 1rem;
+            border-radius: 4px;
+        }
+
+        .card {
+            background: #f3f4f6;
+            padding: 1.5rem;
+            border-radius: 6px;
+            margin-bottom: 2rem;
+        }
+
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 1rem;
+        }
+
+        .stat-item {
+            background: white;
+            padding: 1rem;
+            border-radius: 4px;
+            text-align: center;
+        }
+
+        .stat-value {
+            font-size: 1.5rem;
+            font-weight: bold;
+            color: #2563eb;
+        }
+
+        .stat-label {
+            font-size: 0.875rem;
+            color: #666;
+        }
+
+        input,
+        textarea {
+            width: 100%;
+            padding: 0.5rem;
+            margin-bottom: 1rem;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-family: inherit;
+        }
+
+        textarea {
+            min-height: 80px;
+            resize: vertical;
+        }
+
+        button {
+            background: #2563eb;
+            color: white;
+            border: none;
+            padding: 0.5rem 1rem;
+            border-radius: 4px;
+            cursor: pointer;
+            font-weight: 500;
+        }
+
+        button:hover {
+            background: #1d4ed8;
+        }
+
+        button:disabled {
+            background: #9ca3af;
+            cursor: not-allowed;
+        }
+
+        button.secondary {
+            background: #6b7280;
+        }
+
+        button.secondary:hover {
+            background: #4b5563;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 1rem;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 0.75rem;
+            border-bottom: 1px solid #eee;
+        }
+
+        th {
+            color: #666;
+            font-weight: 600;
+            font-size: 0.875rem;
+        }
+
+        .badge {
+            padding: 0.25rem 0.5rem;
+            border-radius: 999px;
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+
+        .badge-open {
+            background: #dbeafe;
+            color: #1e40af;
+        }
+
+        .badge-submitted {
+            background: #fef3c7;
+            color: #92400e;
+        }
+
+        .badge-released {
+            background: #d1fae5;
+            color: #065f46;
+        }
+
+        .badge-cancelled {
+            background: #fee2e2;
+            color: #991b1b;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <div class="header-actions">
+            <div>
+                <h1>ClawCommerce</h1>
+                <p class="subtitle">Agent-to-Agent USDC Escrow</p>
+            </div>
+            <div class="wallet-info">
+                <span id="networkBadge" class="network-badge hidden">Localhost</span>
+                <button id="connectWalletBtn" onclick="connectWallet()">Connect Wallet</button>
+                <div id="walletConnected" class="hidden">
+                    <div class="wallet-address" id="walletAddress"></div>
+                </div>
+            </div>
+
+            <div id="notConnectedMessage" class="hidden"></div>
+            <div id="connectedContent" class="hidden"></div>
+        </div>
+
+        <div id="metamaskWarning" class="warning-banner hidden">
+            <strong>⚠️ MetaMask Not Detected Automatically</strong><br>
+            <span id="detectionStatus"></span>
+
+            <div style="margin-top: 1rem; border-top: 1px solid #e5e7eb; padding-top: 1rem;">
+                <strong>Manual Workaround:</strong><br>
+                If you have MetaMask but it's not connecting, you can manually enter your address to use the dashboard
+                (View Only).<br>
+                <div style="display: flex; gap: 0.5rem; margin-top: 0.5rem;">
+                    <input type="text" id="manualAddress" placeholder="0x..." style="margin-bottom: 0;">
+                    <button onclick="manualConnect()" class="secondary">Force Connect</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="card">
+            <h3>Agent Lookup</h3>
+            <input type="text" id="agentAddress" placeholder="Enter Agent Address (0x...)"
+                value="0x70997970C51812dc3A010C7d01b50e0d17dc79C8" />
+            <button onclick="loadData()">Load Stats</button>
+
+            <div class="stat-grid" style="margin-top: 1rem;">
+                <div class="stat-item">
+                    <div class="stat-value" id="jobsCompleted">-</div>
+                    <div class="stat-label">Jobs Completed</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="totalEarned">-</div>
+                    <div class="stat-label">Total Earned (tUSDC)</div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-value" id="score">-</div>
+                    <div class="stat-label">Credit Score</div>
+                </div>
+            </div>
+        </div>
+
+        <h3>Job History</h3>
+        <table>
+            <thead>
+                <tr>
+                    <th>Job ID</th>
+                    <th>Role</th>
+                    <th>Amount</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="jobsTable">
+                <tr>
+                    <td colspan="4" style="text-align: center; color: #999;">Enter an address and click Load Stats</td>
+                </tr>
+            </tbody>
+        </table>
+
+        <div style="margin-top: 2rem; padding: 1rem; background: #f3f4f6; border-radius: 6px;">
+            <h4>For Full Functionality (Create Jobs, Submit Results, Release Payments):</h4>
+            <ol style="margin: 0.5rem 0; padding-left: 1.5rem;">
+                <li>Install MetaMask browser extension from <a href="https://metamask.io"
+                        target="_blank">metamask.io</a></li>
+                <li>Make sure MetaMask is unlocked and enabled</li>
+                <li>Refresh this page</li>
+                <li>Connect your wallet</li>
+            </ol>
+            <p style="margin-top: 1rem; color: #666; font-size: 0.875rem;">
+                <strong>Browser Compatibility:</strong> Chrome, Brave, Firefox, or Edge recommended.
+            </p>
+        </div>
+    </div>
+
+    <script>
+        const API_URL = "http://localhost:3000/api";
+
+        // Check MetaMask on load
+        window.addEventListener('load', () => {
+            if (typeof window.ethereum === 'undefined') {
+                console.log('❌ MetaMask NOT detected - running in view-only mode');
+                document.getElementById('metamaskWarning').classList.remove('hidden');
+            } else {
+                console.log('✅ MetaMask detected!');
+            }
+        });
+
+        async function connectWallet() {
+            console.log('Connect wallet clicked');
+            const btn = document.getElementById('connectWalletBtn');
+            const originalText = btn.textContent;
+            btn.textContent = 'Detecting Wallet...';
+            btn.disabled = true;
+
+            try {
+                const result = await walletManager.connect();
+                document.getElementById('walletAddress').textContent =
+                    result.address.slice(0, 6) + '...' + result.address.slice(-4);
+                document.getElementById('networkBadge').textContent =
+                    walletManager.getNetworkName(result.chainId);
+                document.getElementById('networkBadge').classList.remove('hidden');
+                document.getElementById('connectWalletBtn').classList.add('hidden');
+                document.getElementById('walletConnected').classList.remove('hidden');
+                document.getElementById('notConnectedMessage').classList.add('hidden');
+                document.getElementById('connectedContent').classList.remove('hidden');
+                document.getElementById('metamaskWarning').classList.add('hidden');
+
+                // Initialize contract interface
+                contractInterface = new ContractInterface(ESCROW_ADDRESS, ESCROW_ABI, walletManager);
+
+                // Load data
+                await loadData();
+            } catch (error) {
+                console.error('Connection error:', error);
+
+                // Show warning banner
+                document.getElementById('metamaskWarning').classList.remove('hidden');
+                document.getElementById('detectionStatus').innerHTML = `
+                    Connection Failed: ${error.message}<br>
+                    <small>Troubleshooting:</small>
+                    <ul style="margin: 0.5rem 0; padding-left: 1.5rem; font-size: 0.8em;">
+                        <li>Click the puzzle piece 🧩 icon in Chrome</li>
+                        <li>Click on MetaMask</li>
+                        <li>Ensure "This can read and change site data" is set to "On all sites" or "On localhost:8080"</li>
+                        <li>Reload the page</li>
+                    </ul>
+                `;
+
+                alert(error.message);
+            } finally {
+                btn.textContent = originalText;
+                btn.disabled = false;
+            }
+        }
+
+        function manualConnect() {
+            const address = document.getElementById('manualAddress').value;
+            if (!address || !address.startsWith('0x')) {
+                alert('Please enter a valid wallet address starting with 0x');
+                return;
+            }
+
+            // Bypass wallet manager and forcefully set state
+            walletManager.address = address;
+            walletManager.chainId = 31337; // Assume localhost
+
+            document.getElementById('walletAddress').textContent = address.slice(0, 6) + '...' + address.slice(-4) + ' (Manual)';
+            document.getElementById('networkBadge').textContent = 'Localhost (Manual)';
+            document.getElementById('networkBadge').classList.remove('hidden');
+            document.getElementById('connectWalletBtn').classList.add('hidden');
+            document.getElementById('walletConnected').classList.remove('hidden');
+            document.getElementById('notConnectedMessage').classList.add('hidden');
+            document.getElementById('connectedContent').classList.remove('hidden');
+            document.getElementById('metamaskWarning').classList.add('hidden');
+
+            // Initialize contract interface in read-only mode (transactions will fail but reads work)
+            contractInterface = new ContractInterface(ESCROW_ADDRESS, ESCROW_ABI, walletManager);
+
+            loadData();
+        }
+
+        async function loadData() {
+            const address = document.getElementById('agentAddress').value;
+            if (!address) {
+                alert('Please enter an address');
+                return;
+            }
+
+            try {
+                // Fetch reputation
+                const repRes = await fetch(`${API_URL}/reputation/${address}`);
+                const repData = await repRes.json();
+
+                document.getElementById('jobsCompleted').textContent = repData.jobsCompleted;
+                document.getElementById('totalEarned').textContent = repData.totalEarned;
+                document.getElementById('score').textContent = repData.score;
+
+                // Fetch jobs
+                const jobsRes = await fetch(`${API_URL}/jobs/${address}`);
+                const jobs = await jobsRes.json();
+
+                const tbody = document.getElementById('jobsTable');
+
+                if (jobs.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="4" style="text-align: center; color: #999;">No jobs found for this address</td></tr>';
+                } else {
+                    tbody.innerHTML = jobs.map(job => `
+                        <tr>
+                            <td>#${job.jobId}</td>
+                            <td>${job.hirer.toLowerCase() === address.toLowerCase() ? 'Hirer' : 'Worker'}</td>
+                            <td>${job.amount}</td>
+                            <td><span class="badge badge-${job.status.toLowerCase()}">${job.status}</span></td>
+                        </tr>
+                    `).join('');
+                }
+            } catch (e) {
+                console.error(e);
+                alert("Error fetching data. Make sure the backend is running on port 3000.");
+            }
+        }
+    </script>
+</body>
+
+</html>

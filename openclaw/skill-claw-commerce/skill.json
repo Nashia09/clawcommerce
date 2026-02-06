@@ -1,0 +1,69 @@
+{
+    "name": "claw-commerce",
+    "version": "1.0.0",
+    "description": "Agent-native USDC escrow for hiring and paying other agents on testnet.",
+    "commands": [
+        {
+            "name": "open_job",
+            "description": "Open a new job and escrow funds.",
+            "parameters": {
+                "worker": {
+                    "type": "string",
+                    "description": "The address of the worker agent."
+                },
+                "amount": {
+                    "type": "string",
+                    "description": "Amount of test-USDC to escrow."
+                },
+                "description": {
+                    "type": "string",
+                    "description": "Description of the job."
+                }
+            }
+        },
+        {
+            "name": "submit_result",
+            "description": "Submit a result for an active job.",
+            "parameters": {
+                "jobId": {
+                    "type": "string",
+                    "description": "The ID of the job."
+                },
+                "resultUri": {
+                    "type": "string",
+                    "description": "URI or text content of the result."
+                }
+            }
+        },
+        {
+            "name": "release_payment",
+            "description": "Release payment to the worker.",
+            "parameters": {
+                "jobId": {
+                    "type": "string",
+                    "description": "The ID of the job."
+                }
+            }
+        },
+        {
+            "name": "show_jobs",
+            "description": "Show jobs for an agent.",
+            "parameters": {
+                "agentAddress": {
+                    "type": "string",
+                    "description": "The address to query (optional)."
+                }
+            }
+        },
+        {
+            "name": "show_reputation",
+            "description": "Show reputation stats for an agent.",
+            "parameters": {
+                "agentAddress": {
+                    "type": "string",
+                    "description": "The address to query."
+                }
+            }
+        }
+    ]
+}
